@@ -30,10 +30,10 @@
 
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="/frontend/css/store-theme.css?v=28">
+    <link rel="stylesheet" href="/frontend/css/store-theme.css?v=30">
     {% if store_natal and store_natal.active %}
     <link href="https://fonts.googleapis.com/css2?family=Pacifico&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="/frontend/css/store-natal-gta6.css?v=3">
+    <link rel="stylesheet" href="/frontend/css/store-natal-gta6.css?v=4">
     {% endif %}
     {% if store_halloween.active %}
     <link rel="stylesheet" href="/frontend/css/store-halloween.css?v=2">
@@ -61,13 +61,9 @@
     <noscript><img height="1" width="1" style="display:none"
             src="https://www.facebook.com/tr?id=1971699073534252&ev=PageView&noscript=1" /></noscript>
 
-    <style>
-        /* Compensa a barra fixa do topo (aviso de feriado + marquee + header) - o valor real é
-           medido e ajustado por ajustarOffsetBarraFixa() em store.js assim que a página carrega,
-           então esse número é só o palpite inicial antes do JS rodar (evita um "pulo" de layout). */
-        main { margin-top: 62px; }
-        @media (min-width: 768px) { main { margin-top: 70px; } }
-    </style>
+    <script>
+        window.FITPRO_INSTALLMENT_POLICY = {{ installment_policy | tojson }};
+    </script>
 
     {% block extra_head %}{% endblock %}
 </head>
@@ -79,8 +75,8 @@
         <i class="fa-brands fa-whatsapp"></i> WhatsApp
     </a>
 
-    <!-- Barra fixa do topo: aviso de feriado (se houver) + marquee de promoções + header. -->
-    <div class="store-top-fixed">
+    <!-- Faixas informativas do topo (visíveis na chegada; rolam normalmente ao descer a página). -->
+    <div class="store-top-banners">
         {% include 'store/_security_notice.html' %}
         {% include 'store/_natal_chrome.html' %}
         {% include 'store/_halloween_chrome.html' %}
@@ -92,56 +88,71 @@
                 <button type="button" class="holiday-notice-close" aria-label="Fechar" onclick="closeHolidayNotice()">&times;</button>
             </div>
         </div>
+        {% if store_marquee_items %}
         <div class="store-marquee" id="storeMarquee">
             <div class="store-marquee-track" id="storeMarqueeTrack">
-                <!-- Itens injetados via JS (store.js) com dados reais (frete/parcelamento) -->
+                {% for _ in range(2) %}
+                {% for item in store_marquee_items %}
+                <span class="store-marquee-item"><i class="fa-solid {{ item.icone }}" aria-hidden="true"></i>{{ item.texto }}</span>
+                {% endfor %}
+                {% endfor %}
             </div>
         </div>
+        {% endif %}
+    </div>
 
-        <header class="site-header" id="siteHeader">
-            <div class="wrap header-row">
-                <a href="/store" aria-label="FitPro Store">
-                    <img class="brand-logo" src="/static/img/logo.png?v=4" alt="FitPro Store"
-                        onerror="this.onerror=null; this.src='/frontend/logo.png';">
+    <!-- Header único sticky ao rolar (navegação principal visível no desktop; gaveta no mobile). -->
+    <header class="site-header" id="siteHeader">
+        <div class="wrap header-row">
+            <a href="/store" aria-label="FitPro Store" class="header-brand-link">
+                <img class="brand-logo" src="/static/img/logo.png?v=4" alt="FitPro Store"
+                    onerror="this.onerror=null; this.src='/frontend/logo.png';">
+            </a>
+            <nav class="header-nav d-none d-lg-flex" aria-label="Navegação principal">
+                <a href="/store">Início</a>
+                <a href="/store/produtos">Produtos</a>
+                <a href="/store/produtos?sort=mais_vendidos">Mais Vendidos</a>
+                <a href="/store/promocoes">Promoções</a>
+                <a href="/store/politicas">Políticas</a>
+                <a href="/store/conta">Minha Conta</a>
+            </nav>
+            <div class="header-actions">
+                <a class="header-cta" href="https://wa.me/5585987046315?text=Oi!%20Vim%20do%20site%20da%20FitPro%20Store%20e%20quero%20saber%20mais." target="_blank" rel="noopener">
+                    <i class="fa-brands fa-whatsapp"></i><span class="cta-label">WhatsApp</span>
                 </a>
-                <div class="header-actions">
-                    <a class="header-cta" href="https://wa.me/5585987046315?text=Oi!%20Vim%20do%20site%20da%20FitPro%20Store%20e%20quero%20saber%20mais." target="_blank" rel="noopener">
-                        <i class="fa-brands fa-whatsapp"></i><span class="cta-label">Fale no WhatsApp</span>
-                    </a>
-                    <button type="button" class="header-icon-btn store-search-toggle" title="Buscar produtos" aria-label="Buscar produtos" aria-expanded="false" aria-controls="storeSearchBar">
-                        <i class="fa-solid fa-magnifying-glass"></i>
-                    </button>
-                    <a href="/store/conta" onclick="setTimeout(()=>document.getElementById('favorites-tab')?.click(), 500)" class="header-icon-btn d-none d-sm-inline-flex" title="Meus Favoritos" aria-label="Meus Favoritos">
-                        <i class="fa-regular fa-heart"></i>
-                    </a>
-                    <a href="/store/carrinho" class="header-icon-btn" id="cartBtn" title="Carrinho" aria-label="Carrinho">
-                        <i class="fa-solid fa-cart-shopping"></i>
-                        <span class="header-icon-badge cart-count-badge" id="cartCount">0</span>
-                    </a>
-                    <div id="authButtons"></div>
-                    <button type="button" class="header-icon-btn" data-bs-toggle="offcanvas" data-bs-target="#siteSidebar" aria-controls="siteSidebar" title="Menu" aria-label="Abrir menu">
-                        <i class="fa-solid fa-bars"></i>
-                    </button>
-                </div>
+                <button type="button" class="header-icon-btn store-search-toggle" title="Buscar produtos" aria-label="Buscar produtos" aria-expanded="false" aria-controls="storeSearchBar">
+                    <i class="fa-solid fa-magnifying-glass"></i>
+                </button>
+                <a href="/store/conta" onclick="setTimeout(()=>document.getElementById('favorites-tab')?.click(), 500)" class="header-icon-btn d-none d-sm-inline-flex" title="Meus Favoritos" aria-label="Meus Favoritos">
+                    <i class="fa-regular fa-heart"></i>
+                </a>
+                <a href="/store/carrinho" class="header-icon-btn" id="cartBtn" title="Carrinho" aria-label="Carrinho">
+                    <i class="fa-solid fa-cart-shopping"></i>
+                    <span class="header-icon-badge cart-count-badge" id="cartCount">0</span>
+                </a>
+                <div id="authButtons"></div>
+                <button type="button" class="header-icon-btn d-lg-none" data-bs-toggle="offcanvas" data-bs-target="#siteSidebar" aria-controls="siteSidebar" title="Menu" aria-label="Abrir menu">
+                    <i class="fa-solid fa-bars"></i>
+                </button>
             </div>
-        </header>
+        </div>
+    </header>
 
-        <!-- Painel de busca rapida (some por padrao; abre pelo icone de lupa do header).
-             Mostra sugestoes de produto em tempo real conforme o usuario digita. -->
-        <div id="storeSearchBar" class="store-search-bar" role="search">
-            <div class="container d-flex justify-content-end py-3">
-                <div class="store-search-wrapper">
-                    <form id="storeSearchForm" class="store-search-form input-group shadow-sm rounded-pill overflow-hidden">
-                        <span class="input-group-text">
-                            <i class="fas fa-search"></i>
-                        </span>
-                        <input type="search" class="form-control" id="storeSearchInput" autocomplete="off"
-                            placeholder="Buscar produtos..." aria-label="Buscar produtos"
-                            aria-controls="storeSearchResults" aria-autocomplete="list">
-                        <button class="btn fw-bold" type="submit">Buscar</button>
-                    </form>
-                    <div id="storeSearchResults" class="store-search-results"></div>
-                </div>
+    <!-- Painel de busca rapida (some por padrao; abre pelo icone de lupa do header).
+         Mostra sugestoes de produto em tempo real conforme o usuario digita. -->
+    <div id="storeSearchBar" class="store-search-bar" role="search">
+        <div class="container d-flex justify-content-end py-3">
+            <div class="store-search-wrapper">
+                <form id="storeSearchForm" class="store-search-form input-group shadow-sm rounded-pill overflow-hidden">
+                    <span class="input-group-text">
+                        <i class="fas fa-search"></i>
+                    </span>
+                    <input type="search" class="form-control" id="storeSearchInput" autocomplete="off"
+                        placeholder="Buscar produtos..." aria-label="Buscar produtos"
+                        aria-controls="storeSearchResults" aria-autocomplete="list">
+                    <button class="btn fw-bold" type="submit">Buscar</button>
+                </form>
+                <div id="storeSearchResults" class="store-search-results"></div>
             </div>
         </div>
     </div>
@@ -177,6 +188,7 @@
     </div>
 
     {% include 'store/_roleta.html' %}
+    {% include 'store/_welcome_modal.html' %}
     <!-- Main Content -->
     <main class="flex-grow-1">
         {% block content %}{% endblock %}
@@ -222,7 +234,7 @@
 <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
 <!-- Device ID do Mercado Pago: reduz falsos positivos do antifraude deles no checkout -->
 <script src="https://www.mercadopago.com/v2/security.js" view="checkout"></script>
-<script src="/frontend/js/store.js?v=28"></script>
+<script src="/frontend/js/store.js?v=30"></script>
 {% block scripts %}{% endblock %}
 </body>
 

@@ -151,10 +151,24 @@ function limparFiltros() {
     loadProducts();
 }
 
+function buildProductSkeletonsHtml(count = 8) {
+    return Array.from({ length: count }, () => `
+        <div class="col-6 col-md-4 col-lg-3">
+            <div class="product-skeleton-card" aria-hidden="true">
+                <div class="product-skeleton-img"></div>
+                <div class="product-skeleton-line w-75"></div>
+                <div class="product-skeleton-line w-50"></div>
+                <div class="product-skeleton-line w-60"></div>
+            </div>
+        </div>
+    `).join('');
+}
+
 function resetContainer() {
     const container = document.getElementById('productsContainer');
     if (container) {
-        container.innerHTML = '<div class="col-12 text-center"><div class="spinner-border text-warning" role="status"></div></div>';
+        container.setAttribute('aria-busy', 'true');
+        container.innerHTML = buildProductSkeletonsHtml(8);
     }
 }
 
@@ -236,6 +250,7 @@ async function loadProducts() {
         if (!container) return;
 
         container.innerHTML = '';
+        container.setAttribute('aria-busy', 'false');
 
         if (data.categorias) renderCategoriesSidebar(data.categorias);
         if (data.tamanhos_disponiveis) renderSizeFilters(data.tamanhos_disponiveis);

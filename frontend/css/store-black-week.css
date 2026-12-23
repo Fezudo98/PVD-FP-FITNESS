@@ -3,7 +3,7 @@
 .black-week-bar .black-week-mark { font-weight:900; letter-spacing:.14em; }
 .black-week-bar strong { font-size:14px; letter-spacing:.12em; }
 .black-week-bar::before,.black-week-bar::after { content:"//"; color:#080908; font-weight:900; opacity:.55; }
-.black-week-editorial { position:relative; isolation:isolate; display:grid; grid-template-columns:1fr 1fr; align-items:center; overflow:hidden; margin-top:var(--store-header-height,210px); padding:56px max(24px,calc((100vw - 1180px)/2)); background:#080908; border-bottom:1px solid #3c4030; }
+.black-week-editorial { position:relative; isolation:isolate; display:grid; grid-template-columns:1fr 1fr; align-items:center; overflow:hidden; margin-top:0; padding:56px max(24px,calc((100vw - 1180px)/2)); background:#080908; border-bottom:1px solid #3c4030; }
 .black-week-editorial-copy { z-index:1; max-width:560px; }
 .black-week-kicker { color:#f0c400; font:700 12px/1.5 Manrope,sans-serif; letter-spacing:.14em; margin:0 0 20px; }
 .black-week-editorial h2 { margin:0 0 22px; color:#f4f5ed; font:900 clamp(70px,11vw,150px)/.78 'Big Shoulders Display',sans-serif; letter-spacing:-.05em; }

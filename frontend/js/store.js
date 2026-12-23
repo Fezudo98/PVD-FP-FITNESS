@@ -18,22 +18,126 @@ function formatBRL(value) {
     return (Number(value) || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
-// Parcelamento nos cards de produto: a taxa de juros do Mercado Pago é sempre a mesma
-// porcentagem independente do valor (confirmado comparando R$100 e R$200 - o "total" escala
-// linear), então uma única consulta à API já basta pra estimar o parcelamento de qualquer
-// produto na página, sem precisar de uma chamada por card (evita N chamadas numa grade de
-// 20-50 produtos).
+// ============================================================================
+// FONTE ÚNICA DE VERDADE PARA PARCELAMENTO NO FRONTEND (FitProParcelamento)
+// Usa a política real da conta Mercado Pago injetada pelo servidor em
+// window.FITPRO_INSTALLMENT_POLICY (fallback via /api/public/parcelamento).
+// Regra única em todo o site:
+// - Cards, destaque da página do produto, relacionados e carrinho exibem a
+//   maior parcela SEM juros disponível para aquele valor (ou, se não houver
+//   sem juros, a maior elegível declarando explicitamente "com juros").
+// - Página do produto exibe também a tabela completa com valor e total de cada opção.
+// ============================================================================
 let _parcelamentoInfoPromise = null;
 
+function _selecionarDestaqueParcelamento(opcoes) {
+    if (!Array.isArray(opcoes) || opcoes.length === 0) return null;
+    const semJurosParcelado = opcoes.filter(o => o.sem_juros && o.parcelas > 1);
+    if (semJurosParcelado.length > 0) {
+        return semJurosParcelado[semJurosParcelado.length - 1];
+    }
+    return opcoes[opcoes.length - 1];
+}
+
+function _calcularOpcoesParcelamento(preco, politica) {
+    const valor = Math.round((Number(preco) || 0) * 100) / 100;
+    if (valor <= 0 || !politica || !politica.available || !Array.isArray(politica.tabela)) {
+        return [];
+    }
+    const parcelaMinima = Number(politica.parcela_minima) || 5.0;
+    const opcoes = [];
+    for (const row of politica.tabela) {
+        const parcelas = Number(row.parcelas) || 0;
+        if (parcelas <= 0) continue;
+        const semJuros = Boolean(row.sem_juros);
+        if (parcelas > 1 && row.min_allowed_amount != null && valor < Number(row.min_allowed_amount)) {
+            continue;
+        }
+        const mult = semJuros ? 1.0 : Number(row.multiplicador || 1.0);
+        const total = semJuros ? valor : Math.round(valor * mult * 100) / 100;
+        const valorParcela = Math.round((total / parcelas) * 100) / 100;
+        if (parcelas > 1 && row.min_allowed_amount == null && valorParcela < parcelaMinima) {
+            continue;
+        }
+        opcoes.push({
+            parcelas,
+            valor_parcela: valorParcela,
+            total,
+            sem_juros: semJuros
+        });
+    }
+    return opcoes;
+}
+
+function _formatarTextoCardParcelamento(destaque) {
+    if (!destaque) return '';
+    const valorFmt = formatBRL(destaque.valor_parcela);
+    if (destaque.parcelas <= 1) {
+        return `1x de R$ ${valorFmt} à vista`;
+    }
+    const labelJuros = destaque.sem_juros ? 'sem juros' : 'com juros';
+    return `${destaque.parcelas}x de R$ ${valorFmt} ${labelJuros}`;
+}
+
+function _formatarTextoProdutoParcelamento(destaque) {
+    if (!destaque) return '';
+    const valorFmt = formatBRL(destaque.valor_parcela);
+    if (destaque.parcelas <= 1) {
+        return `ou <strong>1x de R$ ${valorFmt}</strong> à vista no cartão`;
+    }
+    const labelJuros = destaque.sem_juros ? 'sem juros' : 'com juros';
+    return `ou até <strong>${destaque.parcelas}x de R$ ${valorFmt} ${labelJuros}</strong> no cartão`;
+}
+
+function _renderTabelaParcelamento(opcoes) {
+    if (!Array.isArray(opcoes) || opcoes.length === 0) return '';
+    const rowsHtml = opcoes.map(o => {
+        const label = o.sem_juros
+            ? '<span class="installment-tag installment-tag-free">sem juros</span>'
+            : '<span class="installment-tag installment-tag-interest">com juros</span>';
+        return `
+            <tr>
+                <td class="fw-semibold">${o.parcelas}x de R$ ${formatBRL(o.valor_parcela)}</td>
+                <td>${label}</td>
+                <td class="text-end text-muted">Total R$ ${formatBRL(o.total)}</td>
+            </tr>
+        `;
+    }).join('');
+
+    return `
+        <details class="installments-table-details mt-2">
+            <summary class="installments-table-summary">
+                <i class="fa-regular fa-credit-card me-1"></i>Ver todas as opções de parcelamento (${opcoes.length}x)
+            </summary>
+            <div class="table-responsive mt-2">
+                <table class="table table-sm installments-table mb-0" aria-label="Tabela completa de parcelamento">
+                    <thead>
+                        <tr>
+                            <th scope="col">Parcela</th>
+                            <th scope="col">Condição</th>
+                            <th scope="col" class="text-end">Total</th>
+                        </tr>
+                    </thead>
+                    <tbody>${rowsHtml}</tbody>
+                </table>
+            </div>
+        </details>
+    `;
+}
+
 function obterParcelamentoInfo() {
+    if (window.FITPRO_INSTALLMENT_POLICY && window.FITPRO_INSTALLMENT_POLICY.available) {
+        return Promise.resolve(window.FITPRO_INSTALLMENT_POLICY);
+    }
     if (!_parcelamentoInfoPromise) {
         _parcelamentoInfoPromise = fetch('/api/public/parcelamento?valor=100')
             .then(res => res.json())
             .then(data => {
-                const opcoes = data.opcoes || [];
-                if (opcoes.length === 0) return null;
-                const melhor = opcoes[opcoes.length - 1];
-                return { parcelas: melhor.parcelas, multiplicador: melhor.total / 100 };
+                if (data && data.politica && data.politica.available) {
+                    window.FITPRO_INSTALLMENT_POLICY = data.politica;
+                    return data.politica;
+                }
+                return null;
             })
             .catch(() => null);
     }
@@ -41,11 +145,23 @@ function obterParcelamentoInfo() {
 }
 
 function formatarParcelasProduto(preco, infoParcelamento) {
-    if (!infoParcelamento || !preco) return '';
-    const totalEstimado = preco * infoParcelamento.multiplicador;
-    const valorParcela = totalEstimado / infoParcelamento.parcelas;
-    return `até ${infoParcelamento.parcelas}x de R$ ${formatBRL(valorParcela)}`;
+    const politica = (infoParcelamento && infoParcelamento.available)
+        ? infoParcelamento
+        : window.FITPRO_INSTALLMENT_POLICY;
+    const opcoes = _calcularOpcoesParcelamento(preco, politica);
+    const destaque = _selecionarDestaqueParcelamento(opcoes);
+    return _formatarTextoCardParcelamento(destaque);
 }
+
+window.FitProParcelamento = {
+    obterPolitica: obterParcelamentoInfo,
+    calcularOpcoes: _calcularOpcoesParcelamento,
+    selecionarDestaque: _selecionarDestaqueParcelamento,
+    formatarCard: formatarParcelasProduto,
+    formatarTextoCard: _formatarTextoCardParcelamento,
+    formatarDestaqueProduto: _formatarTextoProdutoParcelamento,
+    renderTabela: _renderTabelaParcelamento
+};
 
 // Contador "termina em..." usado nos cards e na página de produto quando a promoção tem data
 // de fim agendada. Calculado já no render (pra aparecer certo de cara) e reatualizado sozinho
@@ -274,6 +390,8 @@ function renderCartPage() {
         emptyMsg.classList.remove('d-none');
         if (subtotalEl) subtotalEl.textContent = 'R$ 0,00';
         if (totalEl) totalEl.textContent = 'R$ 0,00';
+        const cartParcEl = document.getElementById('cartParcelamento');
+        if (cartParcEl) cartParcEl.innerHTML = '';
         if (nudgeEl) nudgeEl.classList.add('d-none');
         const suggestionsSection = document.getElementById('cartSuggestionsSection');
         if (suggestionsSection) suggestionsSection.style.display = 'none';
@@ -324,6 +442,15 @@ function renderCartPage() {
 
     if (subtotalEl) subtotalEl.textContent = `R$ ${formatBRL(total)}`;
     if (totalEl) totalEl.textContent = `R$ ${formatBRL(total)}`;
+
+    const cartParcEl = document.getElementById('cartParcelamento');
+    if (cartParcEl) {
+        obterParcelamentoInfo().then(politica => {
+            const opcoes = _calcularOpcoesParcelamento(total, politica);
+            const destaque = _selecionarDestaqueParcelamento(opcoes);
+            cartParcEl.innerHTML = destaque ? _formatarTextoProdutoParcelamento(destaque) : '';
+        });
+    }
 
     carregarFreteDescontoConfig().then(() => renderFreteDescontoNudge('freteDescontoNudgeCart', total));
     loadCartSuggestions();
@@ -829,34 +956,35 @@ async function submitOrder() {
     }
 }
 
-// A barra fixa do topo (promoção + navbar) não tem altura fixa de verdade - varia com o
-// conteúdo da promoção, se o logo quebra linha em telas menores, fonte carregando etc. Um
-// valor de margem chutado no HTML (era 144px fixo) fica sempre um pouco errado, deixando uma
-// faixa do conteúdo escondida atrás da barra ou um vão em branco. Mede a altura real e ajusta
-// o espaço reservado pro conteúdo (e pro topo do painel de busca) toda vez que algo pode ter
-// mudado essa altura.
+// Mantém o painel de busca posicionado exatamente abaixo do header sticky e registra a
+// altura real do header em --store-header-height (sem empurrar <main>, já que só o header
+// fica sticky e as faixas de aviso/campanha/letreiro rolam normalmente com a página).
 function ajustarOffsetBarraFixa() {
-    const barra = document.querySelector('.store-top-fixed');
-    const main = document.querySelector('main');
+    const header = document.getElementById('siteHeader') || document.querySelector('.site-header');
     const searchBar = document.querySelector('.store-search-bar');
-    if (!barra) return;
-    const altura = barra.offsetHeight;
-    document.documentElement.style.setProperty('--store-header-height', `${altura}px`);
-    if (main) main.style.marginTop = `${altura}px`;
-    if (searchBar) searchBar.style.top = `${altura}px`;
+    if (!header) return;
+    const alturaHeader = header.offsetHeight;
+    document.documentElement.style.setProperty('--store-header-height', `${alturaHeader}px`);
+    if (searchBar) {
+        const rect = header.getBoundingClientRect();
+        searchBar.style.top = `${Math.max(alturaHeader, Math.round(rect.bottom))}px`;
+    }
 }
 
-// Destaca no menu o item correspondente à página atual (match exato do path, ou prefixo pra
-// "Produtos" cobrir tanto /store/produtos quanto /store/produto/<id> de detalhe).
+// Destaca no menu (desktop e mobile) o item correspondente à página atual (match exato do
+// path, ou prefixo pra "Produtos" cobrir tanto /store/produtos quanto /store/produto/<id>).
 function marcarNavAtiva() {
     const path = window.location.pathname;
-    document.querySelectorAll('.sidebar-nav a[href]').forEach(link => {
+    const search = window.location.search;
+    document.querySelectorAll('.sidebar-nav a[href], .header-nav a[href]').forEach(link => {
         const href = link.getAttribute('href');
         if (!href || href.startsWith('javascript:')) return;
-        const linkPath = href.split('?')[0];
-        const ativo = linkPath === '/store'
-            ? path === '/store'
-            : path === linkPath || (linkPath === '/store/produtos' && path.startsWith('/store/produto/'));
+        const [linkPath, linkQuery] = href.split('?');
+        const ativo = linkQuery
+            ? (path === linkPath && search === `?${linkQuery}`)
+            : (linkPath === '/store'
+                ? path === '/store'
+                : (path === linkPath && !search) || (linkPath === '/store/produtos' && path.startsWith('/store/produto/')));
         link.classList.toggle('active', ativo);
     });
 }
@@ -870,10 +998,103 @@ document.addEventListener('DOMContentLoaded', () => {
     initNavCategorias();
     initHolidayNotice();
     marcarNavAtiva();
+    initWelcomePopup();
     if (window.location.pathname.includes('/checkout')) {
         autoFillCheckout();
     }
 });
+
+// Pop-up de 10% OFF na primeira compra: dispara após um tempo (4s na Home, 8s nas
+// páginas internas) em todo o site público SOMENTE para visitantes não logados,
+// pulando telas de conversão/autenticação (checkout, login, redefinir-senha, conta)
+// e respeitando cooldown de 7 dias após fechado.
+const WELCOME_POPUP_STORAGE_KEY = 'welcome_shown_at_v2';
+const WELCOME_POPUP_COOLDOWN_MS = 7 * 24 * 60 * 60 * 1000;
+
+function closeWelcomeModal() {
+    try {
+        localStorage.setItem(WELCOME_POPUP_STORAGE_KEY, String(Date.now()));
+    } catch (e) {}
+}
+window.closeWelcomeModal = closeWelcomeModal;
+
+function _copyWelcomeCoupon(code) {
+    if (!navigator.clipboard) return;
+    navigator.clipboard.writeText(code).then(() => {
+        if (window.Swal) {
+            Swal.fire({
+                icon: 'success',
+                title: 'Copiado!',
+                text: `Cupom ${code} copiado para a área de transferência.`,
+                timer: 1500,
+                showConfirmButton: false,
+                toast: true,
+                position: 'top-end'
+            });
+        }
+    }).catch(() => {});
+}
+
+async function initWelcomePopup() {
+    const modalEl = document.getElementById('welcomeModal');
+    if (!modalEl || typeof bootstrap === 'undefined') return;
+
+    // Nunca dispara para clientes já logados
+    const clientToken = localStorage.getItem('clientToken') || sessionStorage.getItem('clientToken');
+    if (clientToken) return;
+
+    // Nunca interrompe checkout, login, conta ou redefinição de senha
+    const path = (window.location.pathname || '').toLowerCase();
+    if (['/store/checkout', '/store/login', '/store/redefinir-senha', '/store/conta'].some(p => path.startsWith(p))) {
+        return;
+    }
+
+    // Cooldown de 7 dias desde o último fechamento
+    const lastShown = Number(localStorage.getItem(WELCOME_POPUP_STORAGE_KEY) || '0');
+    if (lastShown && (Date.now() - lastShown) < WELCOME_POPUP_COOLDOWN_MS) return;
+
+    modalEl.addEventListener('hidden.bs.modal', closeWelcomeModal);
+
+    try {
+        const res = await fetch('/api/store/config?t=' + Date.now());
+        if (!res.ok) return;
+        const config = await res.json();
+        const promo = config.primeira_compra;
+        if (!promo || !promo.ativo || !promo.codigo) return;
+
+        const aval = config.primeira_avaliacao;
+        const perkEl = document.getElementById('welcomePerkAvaliacaoPercent');
+        if (perkEl && aval && aval.ativo && aval.percent) {
+            perkEl.textContent = `+${aval.percent}% OFF`;
+        }
+
+        const codeEl = document.getElementById('welcomeCoupomCodigo');
+        const heroEl = document.getElementById('welcomeCoupomPercentHero');
+        const clickEl = document.getElementById('welcomeCouponClick');
+        if (codeEl) codeEl.textContent = promo.codigo;
+        if (heroEl) heroEl.textContent = `${promo.percent}% OFF`;
+        if (clickEl) {
+            clickEl.onclick = () => _copyWelcomeCoupon(promo.codigo);
+            clickEl.onkeydown = (ev) => {
+                if (ev.key === 'Enter' || ev.key === ' ') {
+                    ev.preventDefault();
+                    _copyWelcomeCoupon(promo.codigo);
+                }
+            };
+        }
+
+        const delayMs = (path === '/store' || path === '/store/' || path === '/') ? 4000 : 8000;
+        setTimeout(() => {
+            // Reconfirma antes de abrir: usuário não logou nem abriu outro modal nesse intervalo
+            if (localStorage.getItem('clientToken') || sessionStorage.getItem('clientToken')) return;
+            if (document.querySelector('.modal.show')) return;
+            const instance = bootstrap.Modal.getOrCreateInstance(modalEl);
+            instance.show();
+        }, delayMs);
+    } catch (e) {
+        console.error('Erro ao inicializar pop-up de boas-vindas:', e);
+    }
+}
 
 // Aviso de feriado sem entrega por motoboy: lista de datas (feriados/pontos facultativos sem
 // entrega expressa), cada uma com sua mensagem. Comparação usa a data de hoje no horário de
@@ -913,16 +1134,14 @@ window.addEventListener('resize', () => {
     ajusteOffsetResizeTimeout = setTimeout(ajustarOffsetBarraFixa, 150);
 });
 
-// Barra de promoções rolando no topo: sempre com dados reais (frete/parcelamento), nunca
-// hardcoded - se a Michele mudar o valor minimo do frete ou a conta mudar o parcelamento, o
-// texto acompanha sozinho.
+// Barra de promoções rolando no topo: já vem preenchida no HTML inicial pelo servidor
+// (store_marquee_items) usando a política única de parcelamento — nunca nasce vazia nem
+// contradiz os cards. Se por algum motivo vier vazia, popula como fallback via API central.
 async function initStoreMarquee() {
     const track = document.getElementById('storeMarqueeTrack');
     if (!track) return;
+    if (track.children.length > 0) return;
 
-    // Cada item leva um ícone (mesma linguagem visual da barra de confiança e dos cards de
-    // produto, que já usam ícone + texto em vez de texto puro) - ajuda a escanear a barra
-    // rolando de relance, sem precisar ler a frase inteira.
     const itens = [];
     try {
         const res = await fetch('/api/store/config');
@@ -938,24 +1157,20 @@ async function initStoreMarquee() {
     }
 
     try {
-        const resParcelas = await fetch('/api/public/parcelamento?valor=200');
-        const dataParcelas = await resParcelas.json();
-        const opcoes = dataParcelas.opcoes || [];
-        if (opcoes.length > 0) {
-            const maxParcelas = opcoes[opcoes.length - 1].parcelas;
-            itens.push({ icone: 'fa-credit-card', texto: `Parcelamento em até ${maxParcelas}x no cartão` });
+        const politica = await obterParcelamentoInfo();
+        if (politica && politica.texto_banner) {
+            itens.push({ icone: 'fa-credit-card', texto: politica.texto_banner });
         }
     } catch (e) {
         console.error('Erro ao carregar parcelamento da marquee:', e);
     }
 
     if (itens.length === 0) {
-        document.getElementById('storeMarquee').style.display = 'none';
+        const marqueeEl = document.getElementById('storeMarquee');
+        if (marqueeEl) marqueeEl.style.display = 'none';
         return;
     }
 
-    // Duplica a lista uma vez: a animação desloca -50% do track, então a segunda cópia
-    // emenda exatamente onde a primeira termina, sem "salto" visual no loop.
     const htmlItens = itens.map(item => `<span class="store-marquee-item"><i class="fa-solid ${item.icone}"></i>${item.texto}</span>`).join('');
     track.innerHTML = htmlItens + htmlItens;
 }

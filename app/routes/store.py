@@ -32,6 +32,10 @@ from ..services.christmas_theme_service import (
     PREVIEW_THEME_VALUE,
     safe_get_christmas_theme_state,
 )
+from ..services.installment_service import (
+    get_installments_for_amount,
+    safe_get_installment_policy,
+)
 
 
 def _premio_cliente(cliente):
@@ -86,19 +90,97 @@ def sync_natal_preview_cookie(response):
     return response
 
 
+def _build_store_marquee_items(installment_policy):
+    """Monta os itens do letreiro rolante no servidor para já existirem no HTML inicial
+    (evita faixa vazia esperando JS) usando a mesma política única de parcelamento."""
+    itens = [
+        {
+            'icone': 'fa-truck-fast',
+            'texto': f'Frete grátis em compras acima de R$ {FRETE_DESCONTO_VALOR_MINIMO:,.2f}'.replace(',', 'X').replace('.', ',').replace('X', '.'),
+        }
+    ]
+    try:
+        promo = PromocaoAutomatica.query.filter_by(gatilho='primeira_compra', ativo=True).first()
+        if promo and promo.codigo_cupom and promo.valor_desconto:
+            pct = int(promo.valor_desconto) if float(promo.valor_desconto).is_integer() else promo.valor_desconto
+            itens.append({
+                'icone': 'fa-gift',
+                'texto': f'{pct}% OFF na primeira compra com o cupom {promo.codigo_cupom}',
+            })
+    except Exception:
+        pass
+
+    texto_parcela = (installment_policy or {}).get('texto_banner')
+    if texto_parcela:
+        itens.append({
+            'icone': 'fa-credit-card',
+            'texto': texto_parcela,
+        })
+    return itens
+
+
+def _build_home_pulse_content(store_natal, black_week):
+    """Parametriza a seção institucional no meio da Home conforme a campanha vigente.
+    Para trocar textos de campanha, edite apenas este dicionário em app/routes/store.py."""
+    if store_natal and store_natal.get('active'):
+        return {
+            'kicker': 'Natal FitPro · Compra real',
+            'title_line1': 'Treino forte.',
+            'title_line2': 'Presente certeiro.',
+            'description': 'A edição de Natal FitPro reúne looks em estoque real para presentear ou renovar o treino neste verão, com preço transparente e checkout seguro.',
+            'items': [
+                ('01', 'Looks prontos para envio', 'Peças reais em estoque com envio rápido para todo o Brasil.'),
+                ('02', 'Preço e parcelamento claros', 'Valor à vista e parcelas sem juros exibidos com transparência.'),
+                ('03', 'Compra protegida', 'Carrinho, checkout seguro e atendimento direto pelo WhatsApp.'),
+            ],
+            'theme_class': 'home-pulse--natal',
+        }
+    if black_week and black_week.get('active'):
+        return {
+            'kicker': 'O código da campanha',
+            'title_line1': 'Treino forte.',
+            'title_line2': 'Escolha precisa.',
+            'description': 'A Black Week FitPro reúne peças e condições já disponíveis na loja. Escolha seu modelo, confira o preço real e finalize com segurança.',
+            'items': [
+                ('01', 'Seleção especial', 'Produtos em promoção aparecem com preço original e preço atual.'),
+                ('02', 'Estoque à vista', 'As quantidades exibidas acompanham a disponibilidade do momento.'),
+                ('03', 'Compra protegida', 'Carrinho, checkout e pagamento seguem ativos no site.'),
+            ],
+            'theme_class': 'home-pulse--black-week',
+        }
+    return {
+        'kicker': 'Compra transparente',
+        'title_line1': 'Treino forte.',
+        'title_line2': 'Escolha precisa.',
+        'description': 'A FitPro Store reúne peças com estoque real, preços claros e envio para todo o Brasil. Escolha seu modelo e finalize com segurança.',
+        'items': [
+            ('01', 'Seleção atualizada', 'Produtos em promoção aparecem com preço original e preço atual.'),
+            ('02', 'Estoque à vista', 'As quantidades exibidas acompanham a disponibilidade do momento.'),
+            ('03', 'Compra protegida', 'Carrinho, checkout e atendimento direto pelo WhatsApp.'),
+        ],
+        'theme_class': 'home-pulse--default',
+    }
+
+
 @store_bp.context_processor
 def inject_store_theme():
     store_natal = safe_get_christmas_theme_state(preview=_is_natal_preview_request())
+    installment_policy = safe_get_installment_policy()
+    marquee_items = _build_store_marquee_items(installment_policy)
     if store_natal.get('active'):
-        return {
-            'store_natal': store_natal,
-            'store_halloween': {'active': False, 'mode': 'off', 'reason': 'overridden_by_natal'},
-            'black_week': {'active': False, 'mode': 'off', 'reason': 'overridden_by_natal'},
-        }
+        store_halloween = {'active': False, 'mode': 'off', 'reason': 'overridden_by_natal'}
+        black_week = {'active': False, 'mode': 'off', 'reason': 'overridden_by_natal'}
+    else:
+        store_halloween = safe_get_store_theme_state()
+        black_week = safe_get_black_week_state()
+
     return {
         'store_natal': store_natal,
-        'store_halloween': safe_get_store_theme_state(),
-        'black_week': safe_get_black_week_state(),
+        'store_halloween': store_halloween,
+        'black_week': black_week,
+        'installment_policy': installment_policy,
+        'store_marquee_items': marquee_items,
+        'home_pulse': _build_home_pulse_content(store_natal, black_week),
     }
 
 # Frete grátis de verdade (não é mais um desconto limitado a R$30 - zera o frete inteiro)
@@ -396,7 +478,35 @@ def store_home():
 
 @store_bp.route('/store/produtos')
 def store_products_page():
-    return render_template('store/products.html')
+    initial_categorias = []
+    initial_tamanhos = []
+    try:
+        cat_rows = db.session.query(Produto.categoria).filter_by(
+            online_ativo=True, deletado=False
+        ).distinct().order_by(Produto.categoria).all()
+        initial_categorias = [c[0] for c in cat_rows if c[0]]
+
+        tam_rows = db.session.query(
+            Produto.tamanho, func.count(func.distinct(Produto.nome))
+        ).filter(
+            Produto.online_ativo == True,
+            Produto.deletado == False,
+            Produto.quantidade > 0,
+            Produto.tamanho.isnot(None),
+            Produto.tamanho != '',
+        ).group_by(Produto.tamanho).all()
+        initial_tamanhos = sorted(
+            [{'tamanho': t, 'total': c} for t, c in tam_rows],
+            key=lambda x: _chave_ordenacao_tamanho(x['tamanho']),
+        )
+    except Exception as exc:
+        print(f'Erro ao pré-carregar filtros de produtos: {exc}')
+
+    return render_template(
+        'store/products.html',
+        initial_categorias=initial_categorias,
+        initial_tamanhos=initial_tamanhos,
+    )
 
 @store_bp.route('/store/produto/<int:produto_id>')
 def store_product_detail_page(produto_id):
@@ -1127,43 +1237,12 @@ def calcular_frete():
 
 @store_bp.route('/api/public/parcelamento', methods=['GET'])
 def consultar_parcelamento():
-    """Consulta as opções reais de parcelamento no cartão pra um valor, direto na API do
-    Mercado Pago (nunca inventa número de parcela nem promete 'sem juros' sem confirmar -
-    a conta atual cobra juros a partir de 2x, então isso precisa vir sempre da fonte real)."""
+    """Consulta as opções reais de parcelamento no cartão para um valor via serviço central
+    (Mercado Pago real + cache + regra única de destaque e texto em todo o site)."""
     valor = request.args.get('valor', type=float)
     if not valor or valor <= 0:
-        return jsonify({'opcoes': []})
-
-    config_mp = Configuracao.query.filter_by(chave='MERCADOPAGO_ACCESS_TOKEN').first()
-    mp_access_token = config_mp.valor if config_mp else os.environ.get('MERCADOPAGO_ACCESS_TOKEN')
-    if not mp_access_token:
-        return jsonify({'opcoes': []})
-
-    try:
-        resp = requests.get(
-            'https://api.mercadopago.com/v1/payment_methods/installments',
-            params={
-                'access_token': mp_access_token,
-                'amount': valor,
-                'payment_method_id': 'master',
-                'locale': 'pt-BR'
-            },
-            timeout=8
-        )
-        if not resp.ok:
-            return jsonify({'opcoes': []})
-        data = resp.json()
-        payer_costs = data[0].get('payer_costs', []) if data else []
-        opcoes = [{
-            'parcelas': pc.get('installments'),
-            'valor_parcela': round(pc.get('installment_amount', 0), 2),
-            'total': round(pc.get('total_amount', 0), 2),
-            'sem_juros': pc.get('installment_rate', 0) == 0
-        } for pc in payer_costs]
-        return jsonify({'opcoes': opcoes})
-    except Exception as e:
-        print(f"Erro ao consultar parcelamento no Mercado Pago: {e}")
-        return jsonify({'opcoes': []})
+        return jsonify({'opcoes': [], 'destaque': None, 'politica': safe_get_installment_policy()})
+    return jsonify(get_installments_for_amount(valor))
 
 @store_bp.route('/api/store/tabela-medidas/<categoria>', methods=['GET'])
 def get_tabela_medidas_por_categoria(categoria):

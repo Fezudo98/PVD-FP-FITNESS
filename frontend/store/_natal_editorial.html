@@ -142,7 +142,10 @@
       const grid = document.getElementById('natalLooksGrid');
       if (!grid) return;
       try {
-        const res = await fetch('/api/store/products?per_page=4');
+        const [res, politica] = await Promise.all([
+          fetch('/api/store/products?per_page=4'),
+          typeof obterParcelamentoInfo === 'function' ? obterParcelamentoInfo() : Promise.resolve(window.FITPRO_INSTALLMENT_POLICY || null)
+        ]);
         const data = await res.json();
         const items = (data && data.produtos) ? data.produtos.slice(0, 4) : [];
         if (!items.length) {
@@ -157,6 +160,9 @@
           const priceHtml = (p.em_promocao && p.preco_original)
             ? '<span class="product-card-dark-preco-original">R$ ' + brl(p.preco_original) + '</span>R$ ' + brl(p.preco_venda)
             : 'R$ ' + brl(p.preco_venda);
+          const parcelasTexto = (typeof formatarParcelasProduto === 'function')
+            ? formatarParcelasProduto(p.preco_venda, politica)
+            : '';
           return (
             '<a href="/store/produto/' + p.id + '" class="product-card-dark natal-look-card">' +
               '<div class="product-card-dark-img">' +
@@ -166,6 +172,7 @@
               '<div class="product-card-dark-info">' +
                 '<div class="product-card-dark-nome" title="' + esc(p.nome) + '">' + esc(p.nome) + '</div>' +
                 '<div class="product-card-dark-preco">' + priceHtml + '</div>' +
+                (parcelasTexto ? '<div class="product-card-dark-parcelas">' + parcelasTexto + '</div>' : '') +
               '</div>' +
             '</a>'
           );

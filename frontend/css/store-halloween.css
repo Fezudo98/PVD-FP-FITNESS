@@ -1,7 +1,7 @@
 /* All seasonal styling is scoped; artwork stays in normal document flow. */
 [data-store-theme="halloween"] { --bg: #150f1b; --bg-panel: #211725; --steel: #36283a; --steel-line: #50394a; --gold: #c9906d; --gold-bright: #edc39d; --wine: #302035; --wine-bright: #654252; }
 [data-store-theme="halloween"] .halloween-season-bar { display: flex; justify-content: center; align-items: center; gap: 12px; min-height: 30px; padding: 5px 16px; background: #291c30; color: #f2d9bf; border-bottom: 1px solid #50394a; font: 500 12px/1.5 'Manrope', sans-serif; }
-[data-store-theme="halloween"] .halloween-editorial { position: relative; isolation: isolate; display: grid; grid-template-columns: 1fr 1.1fr; align-items: center; overflow: hidden; padding: 32px max(24px, calc((100vw - 1180px) / 2)); background: #150f1b; border-bottom: 1px solid #50394a; margin-top: var(--store-header-height, 210px); }
+[data-store-theme="halloween"] .halloween-editorial { position: relative; isolation: isolate; display: grid; grid-template-columns: 1fr 1.1fr; align-items: center; overflow: hidden; padding: 32px max(24px, calc((100vw - 1180px) / 2)); background: #150f1b; border-bottom: 1px solid #50394a; margin-top: 0; }
 [data-store-theme="halloween"] .halloween-editorial-copy { position: relative; z-index: 1; padding: 32px 0; }
 [data-store-theme="halloween"] .halloween-signature { color: #d1acbc; font: 500 13px/1.5 'Manrope', sans-serif; margin: 0 0 24px; }
 [data-store-theme="halloween"] .halloween-editorial h2 { color: #f6dfc7; font: 800 clamp(56px, 7vw, 100px)/.94 'Big Shoulders Display', sans-serif; letter-spacing: -.035em; margin: 0 0 26px; }

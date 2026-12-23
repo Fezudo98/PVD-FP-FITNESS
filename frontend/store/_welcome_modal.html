@@ -1,0 +1,37 @@
+<!-- Welcome Modal: cupom de primeira compra para visitantes não logados (compartilhado entre Home e páginas internas) -->
+<div class="modal fade" id="welcomeModal" tabindex="-1" aria-labelledby="welcomeCoupomPercentHero" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered wm-dialog">
+    <div class="modal-content border-0 wm-shell">
+      <button type="button" class="btn-close btn-close-white position-absolute top-0 end-0 m-3 z-3" data-bs-dismiss="modal" aria-label="Fechar" onclick="closeWelcomeModal()"></button>
+      <div class="d-flex flex-column flex-md-row">
+        <div class="wm-photo" style="background-image: url('/static/img/welcome_modal.jpg?v=2');"></div>
+        <div class="wm-content flex-grow-1 text-center p-4 p-md-5 position-relative">
+          <div class="wm-glow"></div>
+          <div class="position-relative z-2">
+            <div class="wm-eyebrow"><i class="fa-solid fa-gift"></i> Presente de boas-vindas</div>
+            <h1 class="wm-hero" id="welcomeCoupomPercentHero"></h1>
+            <p class="wm-sub">de desconto na sua primeira compra na FitPro Store</p>
+            <div class="wm-ticket d-flex mb-4">
+              <div class="wm-ticket-code flex-grow-1 text-start">
+                <p class="wm-ticket-label">Use no checkout</p>
+                <h2 class="wm-ticket-code-text" id="welcomeCoupomCodigo"></h2>
+              </div>
+              <div class="wm-ticket-stub d-flex flex-column align-items-center justify-content-center" id="welcomeCouponClick" role="button" tabindex="0" title="Clique para copiar">
+                <i class="fa-regular fa-copy"></i>
+                <small>Copiar</small>
+              </div>
+            </div>
+            <div class="wm-perk d-flex align-items-start text-start">
+              <div class="wm-perk-icon"><i class="fa-solid fa-star"></i></div>
+              <div>
+                <h6>Mais Vantagens</h6>
+                <small>Após a primeira compra, avalie seus produtos e ganhe <span class="gold" id="welcomePerkAvaliacaoPercent">+10% OFF</span> na próxima visita!</small>
+              </div>
+            </div>
+            <button type="button" class="btn-hero btn-hero-primary w-100 justify-content-center wm-cta" data-bs-dismiss="modal" onclick="closeWelcomeModal()">Resgatar Meu Desconto</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>

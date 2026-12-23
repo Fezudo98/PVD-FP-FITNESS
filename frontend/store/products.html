@@ -43,8 +43,14 @@
                             <ul class="list-unstyled mb-0" id="categoryListSidebar">
                                 <li class="mb-2">
                                     <a href="javascript:void(0)" class="text-decoration-none category-link fw-semibold text-dark active"
-                                        data-categoria="">Todas as Categorias</a>
+                                        data-categoria="" onclick="selecionarCategoria('')">Todas as Categorias</a>
                                 </li>
+                                {% for cat in initial_categorias or [] %}
+                                <li class="mb-2">
+                                    <a href="javascript:void(0)" class="text-decoration-none category-link text-dark"
+                                        data-categoria="{{ cat }}" onclick="selecionarCategoria('{{ cat|replace("'", "\\'") }}')">{{ cat }}</a>
+                                </li>
+                                {% endfor %}
                             </ul>
                         </div>
 
@@ -57,7 +63,17 @@
                             <div class="mb-4">
                                 <div class="text-uppercase small text-muted fw-bold mb-2" style="letter-spacing: 1px;">Tamanho</div>
                                 <div id="sizeFilterList" class="d-flex flex-column gap-2">
-                                    <span class="text-muted small">Carregando...</span>
+                                    {% if initial_tamanhos %}
+                                    {% for t in initial_tamanhos %}
+                                    <div class="form-check">
+                                        <input class="form-check-input" type="checkbox" value="{{ t.tamanho }}" id="size_{{ loop.index }}"
+                                            onchange="toggleTamanho('{{ t.tamanho|replace("'", "\\'") }}', this.checked)">
+                                        <label class="form-check-label size-check-label small" for="size_{{ loop.index }}">{{ t.tamanho }} <span class="text-muted">({{ t.total }})</span></label>
+                                    </div>
+                                    {% endfor %}
+                                    {% else %}
+                                    <span class="text-muted small">Nenhum tamanho disponível</span>
+                                    {% endif %}
                                 </div>
                             </div>
 
@@ -283,13 +299,17 @@
 
                 </style>
 
-                <div class="row g-4" id="productsContainer">
-                    <!-- Products will be loaded here via JS -->
-                    <div class="col-12 text-center">
-                        <div class="spinner-border text-warning" role="status">
-                            <span class="visually-hidden">Carregando...</span>
+                <div class="row g-4" id="productsContainer" aria-busy="true">
+                    {% for _ in range(8) %}
+                    <div class="col-6 col-md-4 col-lg-3">
+                        <div class="product-skeleton-card" aria-hidden="true">
+                            <div class="product-skeleton-img"></div>
+                            <div class="product-skeleton-line w-75"></div>
+                            <div class="product-skeleton-line w-50"></div>
+                            <div class="product-skeleton-line w-60"></div>
                         </div>
                     </div>
+                    {% endfor %}
                 </div>
 
                 <!-- Paginação numérica -->
@@ -305,5 +325,5 @@
 {% endblock %}
 
 {% block scripts %}
-<script src="/frontend/js/products.js?v=4"></script>
+<script src="/frontend/js/products.js?v=5"></script>
 {% endblock %}

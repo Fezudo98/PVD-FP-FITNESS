@@ -679,12 +679,12 @@
                 return;
             }
 
-            // Mostra a maior parcela disponível (mais atrativa pra exibir o valor mensal
-            // menor), sendo transparente quando tem juros - nunca prometer "sem juros" sem
-            // confirmar isso na propria API do Mercado Pago.
-            const melhor = opcoes[opcoes.length - 1];
-            const textoJuros = melhor.sem_juros ? 'sem juros' : 'com juros';
-            const html = `ou até <strong>${melhor.parcelas}x de R$ ${formatBRL(melhor.valor_parcela)}</strong> ${textoJuros} no cartão`;
+            // Mesma regra única de destaque usada nos cards (maior parcela SEM juros disponível;
+            // se tiver juros, exibe sempre "com juros") + tabela completa com valor e total de cada opção.
+            const destaque = data.destaque || window.FitProParcelamento.selecionarDestaque(opcoes);
+            const htmlDestaque = window.FitProParcelamento.formatarDestaqueProduto(destaque);
+            const htmlTabela = window.FitProParcelamento.renderTabela(opcoes);
+            const html = `<div class="installment-highlight">${htmlDestaque}</div>${htmlTabela}`;
 
             cacheParcelamento[preco] = html;
             el.innerHTML = html;
