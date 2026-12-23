@@ -520,8 +520,8 @@
 @media (min-width: 901px) {
   [data-store-theme="natal"] .hero-scrim {
     background:
-      linear-gradient(90deg, rgba(13, 7, 22, 0.97) 0%, rgba(13, 7, 22, 0.88) 54%, rgba(13, 7, 22, 0.36) 82%, rgba(13, 7, 22, 0.08) 100%),
-      linear-gradient(0deg, rgba(13, 7, 22, 0.55) 0%, transparent 36%);
+      linear-gradient(90deg, rgba(13, 7, 22, 0.97) 0%, rgba(13, 7, 22, 0.88) 42%, rgba(13, 7, 22, 0.30) 60%, rgba(13, 7, 22, 0.05) 80%, transparent 100%),
+      linear-gradient(0deg, rgba(13, 7, 22, 0.55) 0%, transparent 34%);
   }
 }
 [data-store-theme="natal"] .hero-tag {

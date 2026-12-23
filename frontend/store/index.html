@@ -27,7 +27,7 @@
 {% if store_natal and store_natal.active %}
 <link rel="preload" as="image" href="/static/img/natal/poster-vice-natal.webp?v=2" fetchpriority="high">
 <link href="https://fonts.googleapis.com/css2?family=Pacifico&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/frontend/css/store-natal-gta6.css?v=4">
+<link rel="stylesheet" href="/frontend/css/store-natal-gta6.css?v=5">
 {% endif %}
 <script>window.FITPRO_INSTALLMENT_POLICY = {{ installment_policy | tojson }};</script>
 {% if store_halloween.active %}
@@ -46,7 +46,7 @@
               radial-gradient(circle at 15% 85%, rgba(75,31,46,0.5), transparent 60%);
   will-change: transform;
 }
-.hero-photo-layer { position: absolute; inset: 0; overflow: hidden; will-change: transform; background: radial-gradient(circle at 55% 28%, #3d3533 0%, #241f22 55%, var(--bg) 100%); }
+.hero-photo-layer { position: absolute; top: 0; right: 0; bottom: -80px; left: 0; overflow: hidden; will-change: transform; background: radial-gradient(circle at 55% 28%, #3d3533 0%, #241f22 55%, var(--bg) 100%); }
 .hero-photo-layer img {
   position: absolute; inset: 0; width: 100%; height: 100%;
   object-fit: cover;
@@ -96,11 +96,11 @@
    um corte vertical agressivo). Isso elimina o vão vazio à esquerda sem sacrificar a peça de
    roupa mostrada da cintura pra baixo. No mobile a foto fica full-bleed (regra base acima). */
 @media (min-width: 901px) {
-  .hero-photo-layer { left: clamp(460px, 44vw, 820px); right: 0; }
-  .hero-photo-layer img { object-position: 50% 4%; }
+  .hero-photo-layer { left: clamp(460px, 44vw, 820px); right: 0; top: 0; bottom: -80px; }
+  .hero-photo-layer img { object-position: 50% 6%; }
   .hero-scrim {
-    background: linear-gradient(90deg, rgba(18,17,16,0.97) 0%, rgba(18,17,16,0.9) 55%, rgba(18,17,16,0.4) 82%, rgba(18,17,16,0.1) 100%),
-                linear-gradient(0deg, rgba(18,17,16,0.55) 0%, transparent 36%);
+    background: linear-gradient(90deg, rgba(18,17,16,0.97) 0%, rgba(18,17,16,0.90) 42%, rgba(18,17,16,0.34) 60%, rgba(18,17,16,0.06) 80%, transparent 100%),
+                linear-gradient(0deg, rgba(18,17,16,0.55) 0%, transparent 34%);
   }
 }
 
@@ -254,7 +254,7 @@ section { position: relative; padding: 100px 0; }
 {% include 'store/_black_week_editorial.html' %}
 <section class="hero" id="top">
   <div class="hero-glow" data-speed="0.15"></div>
-  <div class="hero-photo-layer" data-speed="0.35">
+  <div class="hero-photo-layer" data-speed="-0.10">
     <img src="/static/img/home_hero.webp" alt="Modelo usando macacão fitness FitPro Store, tecido vinho" width="1200" height="1600" loading="eager" fetchpriority="high" decoding="async">
   </div>
   <div class="hero-scrim"></div>
@@ -524,11 +524,13 @@ section { position: relative; padding: 100px 0; }
 
     function update() {
       var y = window.scrollY;
+      var heroTop = hero ? (hero.getBoundingClientRect().top + y) : 0;
+      var heroScroll = Math.max(0, y - heroTop);
       layers.forEach(function(el) {
         var speed = parseFloat(el.getAttribute('data-speed')) || 0;
         var offset;
         if (el.closest('.hero')) {
-          offset = y * speed;
+          offset = Math.max(-75, Math.min(75, heroScroll * speed));
         } else {
           var rect = el.getBoundingClientRect();
           var progress = (window.innerHeight - rect.top) / (window.innerHeight + rect.height);
