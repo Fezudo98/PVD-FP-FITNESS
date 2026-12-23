@@ -1,3 +1,4 @@
+from typing import TYPE_CHECKING, Any
 from flask_sqlalchemy import SQLAlchemy
 from flask_migrate import Migrate
 from flask_cors import CORS
@@ -5,7 +6,22 @@ from flask_bcrypt import Bcrypt
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
 
-db = SQLAlchemy()
+if TYPE_CHECKING:
+    from sqlalchemy.orm import Session
+
+    class _TypedScopedSession(Session):
+        def remove(self) -> None: ...
+        def configure(self, **kwargs: Any) -> None: ...
+        def __call__(self, **kw: Any) -> Session: ...
+
+    class _TypedSQLAlchemy(SQLAlchemy):
+        session: _TypedScopedSession  # type: ignore
+
+        def __getattr__(self, name: str) -> Any: ...
+
+    db: _TypedSQLAlchemy
+else:
+    db = SQLAlchemy()
 migrate = Migrate()
 bcrypt = Bcrypt()
 cors = CORS()

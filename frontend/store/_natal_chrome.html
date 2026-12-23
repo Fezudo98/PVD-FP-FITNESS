@@ -1,0 +1,15 @@
+{% if store_natal and store_natal.active %}
+<div class="natal-vice-bar" role="region" aria-label="Edição de Natal FitPro">
+  <span class="natal-vice-star" aria-hidden="true">✦</span>
+  <span class="natal-vice-brand">FITPRO</span>
+  <span class="natal-vice-script">Natal</span>
+  <span class="natal-vice-note">edição especial de verão{% if store_natal.end_label %} · até {{ store_natal.end_label }}{% endif %}</span>
+</div>
+{% if store_natal.preview %}
+<div class="natal-preview-pill" role="status" aria-live="polite">
+  <span class="natal-preview-dot" aria-hidden="true"></span>
+  <span>Preview Natal GTA VI <strong>(só você vê)</strong></span>
+  <a href="{{ request.path }}?preview_theme=off">Sair do preview</a>
+</div>
+{% endif %}
+{% endif %}

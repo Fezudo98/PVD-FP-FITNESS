@@ -8,6 +8,11 @@ from ...services.store_theme_service import (
     safe_get_store_theme_state,
     validate_store_theme_payload,
 )
+from ...services.christmas_theme_service import (
+    NATAL_THEME_KEYS,
+    safe_get_christmas_theme_state,
+    validate_christmas_theme_payload,
+)
 from datetime import datetime, timedelta
 from sqlalchemy import func
 
@@ -294,6 +299,17 @@ def manage_config(current_user):
             dados['STORE_HALLOWEEN_START'] = str(dados['STORE_HALLOWEEN_START']).strip()
             dados['STORE_HALLOWEEN_END'] = str(dados['STORE_HALLOWEEN_END']).strip()
 
+        if set(dados).intersection(NATAL_THEME_KEYS):
+            validation_error = validate_christmas_theme_payload(dados)
+            if validation_error:
+                return jsonify({'message': validation_error}), 400
+            dados = dict(dados)
+            dados['STORE_NATAL_MODE'] = str(dados['STORE_NATAL_MODE']).strip().lower()
+            if 'STORE_NATAL_START' in dados and dados['STORE_NATAL_START'] is not None:
+                dados['STORE_NATAL_START'] = str(dados['STORE_NATAL_START']).strip()
+            if 'STORE_NATAL_END' in dados and dados['STORE_NATAL_END'] is not None:
+                dados['STORE_NATAL_END'] = str(dados['STORE_NATAL_END']).strip()
+
         for chave, valor in dados.items():
             config = Configuracao.query.filter_by(chave=chave).first()
             if config:
@@ -316,3 +332,11 @@ def get_store_theme_config(current_user):
     if current_user.role != 'admin':
         return jsonify({'message': 'Acesso negado.'}), 403
     return jsonify(safe_get_store_theme_state())
+
+
+@api_bp.route('/api/config/natal-theme', methods=['GET'])
+@token_required
+def get_natal_theme_config(current_user):
+    if current_user.role != 'admin':
+        return jsonify({'message': 'Acesso negado.'}), 403
+    return jsonify(safe_get_christmas_theme_state())

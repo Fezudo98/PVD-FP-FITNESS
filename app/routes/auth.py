@@ -13,7 +13,7 @@ auth_bp = Blueprint('auth', __name__)
 @auth_bp.route('/api/auth/register', methods=['POST'])
 @limiter.limit("10 per minute")
 def register():
-    dados = request.get_json()
+    dados = request.get_json(silent=True)
     is_first_user = Usuario.query.count() == 0
     current_user = None
     
@@ -27,11 +27,24 @@ def register():
                 return jsonify({'erro': 'Apenas administradores podem criar usuários.'}), 403
         except (jwt.ExpiredSignatureError, jwt.InvalidTokenError):
             return jsonify({'erro': 'Token inválido.'}), 401
-    
-    hashed_password = bcrypt.generate_password_hash(dados['senha']).decode('utf-8')
+
+    if not isinstance(dados, dict):
+        return jsonify({'erro': 'Dados inválidos.'}), 400
+
+    nome = dados.get('nome')
+    email = dados.get('email')
+    senha = dados.get('senha')
+    if (
+        not isinstance(nome, str) or not nome.strip()
+        or not isinstance(email, str) or not email.strip()
+        or not isinstance(senha, str) or not senha
+    ):
+        return jsonify({'erro': 'Nome, email e senha são obrigatórios.'}), 400
+
+    hashed_password = bcrypt.generate_password_hash(senha).decode('utf-8')
     role = 'admin' if is_first_user else dados.get('role', 'vendedor')
     
-    novo_usuario = Usuario(nome=dados['nome'], email=dados['email'], senha_hash=hashed_password, role=role)
+    novo_usuario = Usuario(nome=nome.strip(), email=email.strip(), senha_hash=hashed_password, role=role)
     
     db.session.add(novo_usuario)
     registrar_log(current_user, "Usuário Criado", f"Novo usuário: {novo_usuario.nome} ({novo_usuario.email}), Cargo: {novo_usuario.role}")
@@ -45,8 +58,8 @@ def register():
 @auth_bp.route('/api/auth/login', methods=['POST'])
 @limiter.limit("10 per minute")
 def login():
-    auth = request.get_json()
-    if not auth or not auth.get('email') or not auth.get('senha'):
+    auth = request.get_json(silent=True)
+    if not isinstance(auth, dict) or not auth.get('email') or not auth.get('senha'):
         return jsonify({'message': 'Credenciais não fornecidas'}), 401
     
     user = Usuario.query.filter_by(email=auth['email']).first()
@@ -102,12 +115,25 @@ def get_client_by_cpf(cpf):
 @auth_bp.route('/api/client/register', methods=['POST'])
 @limiter.limit("5 per minute")
 def register_client():
-    dados = request.get_json()
-    if Cliente.query.filter_by(email=dados['email']).first():
+    dados = request.get_json(silent=True)
+    if not isinstance(dados, dict):
+        return jsonify({'erro': 'Dados inválidos.'}), 400
+
+    nome = dados.get('nome')
+    email = dados.get('email')
+    senha = dados.get('senha')
+    if (
+        not isinstance(nome, str) or not nome.strip()
+        or not isinstance(email, str) or not email.strip()
+        or not isinstance(senha, str) or not senha
+    ):
+        return jsonify({'erro': 'Nome, email e senha são obrigatórios.'}), 400
+
+    email = email.strip()
+    if Cliente.query.filter_by(email=email).first():
         return jsonify({'erro': 'Email já cadastrado.'}), 400
     
     # Password Validation
-    senha = dados['senha']
     if len(senha) < 6:
         return jsonify({'erro': 'A senha deve ter no mínimo 6 caracteres.'}), 400
     if not any(c.isalpha() for c in senha) or not any(c.isdigit() for c in senha):
@@ -116,7 +142,7 @@ def register_client():
     # CPF Validation (Strict)
     cpf = dados.get('cpf', '')
     if cpf:
-        if not validate_cpf(cpf):
+        if not isinstance(cpf, str) or not validate_cpf(cpf):
             return jsonify({'erro': 'CPF inválido.'}), 400
         # Check uniqueness again just in case (though DB constraint might handle it, better explicit error)
         if Cliente.query.filter_by(cpf=cpf).first():
@@ -124,19 +150,22 @@ def register_client():
 
     # Data de Nascimento (opcional, formato ISO 'YYYY-MM-DD' vindo do <input type="date">)
     data_nascimento = None
-    if dados.get('data_nascimento'):
+    data_nascimento_raw = dados.get('data_nascimento')
+    if data_nascimento_raw:
+        if not isinstance(data_nascimento_raw, str):
+            return jsonify({'erro': 'Data de nascimento inválida.'}), 400
         try:
-            data_nascimento = datetime.strptime(dados['data_nascimento'], '%Y-%m-%d').date()
+            data_nascimento = datetime.strptime(data_nascimento_raw, '%Y-%m-%d').date()
         except ValueError:
             return jsonify({'erro': 'Data de nascimento inválida.'}), 400
 
     senha_hash = bcrypt.generate_password_hash(senha).decode('utf-8')
     novo_cliente = Cliente(
-        nome=dados['nome'],
-        email=dados['email'],
+        nome=nome.strip(),
+        email=email,
         senha_hash=senha_hash,
         telefone=dados.get('telefone'),
-        cpf=dados.get('cpf'),
+        cpf=cpf or None,
         data_nascimento=data_nascimento
     )
     db.session.add(novo_cliente)
@@ -148,8 +177,8 @@ def register_client():
 @auth_bp.route('/api/client/login', methods=['POST'])
 @limiter.limit("10 per minute")
 def login_client():
-    auth = request.get_json()
-    if not auth or not auth.get('email') or not auth.get('senha'):
+    auth = request.get_json(silent=True)
+    if not isinstance(auth, dict) or not auth.get('email') or not auth.get('senha'):
         return jsonify({'message': 'Credenciais não fornecidas'}), 401
         
     cliente = Cliente.query.filter_by(email=auth['email']).first()
@@ -162,8 +191,11 @@ def login_client():
 @auth_bp.route('/api/client/forgot-password', methods=['POST'])
 @limiter.limit("5 per minute")
 def forgot_password_client():
-    dados = request.get_json(silent=True) or {}
-    email = (dados.get('email') or '').strip()
+    dados = request.get_json(silent=True)
+    if not isinstance(dados, dict):
+        dados = {}
+    email_raw = dados.get('email')
+    email = email_raw.strip() if isinstance(email_raw, str) else ''
 
     # Resposta genérica sempre, exista ou não o e-mail - senão dá pra descobrir quais e-mails
     # têm conta na loja só testando esse endpoint (enumeração de contas).
@@ -193,11 +225,13 @@ def forgot_password_client():
 @auth_bp.route('/api/client/reset-password', methods=['POST'])
 @limiter.limit("10 per minute")
 def reset_password_client():
-    dados = request.get_json(silent=True) or {}
+    dados = request.get_json(silent=True)
+    if not isinstance(dados, dict):
+        dados = {}
     token = dados.get('token')
     senha = dados.get('senha')
 
-    if not token or not senha:
+    if not isinstance(token, str) or not token or not isinstance(senha, str) or not senha:
         return jsonify({'erro': 'Token e nova senha são obrigatórios.'}), 400
     if len(senha) < 6:
         return jsonify({'erro': 'A senha deve ter no mínimo 6 caracteres.'}), 400

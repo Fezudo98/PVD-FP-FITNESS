@@ -27,6 +27,11 @@ from ..models import RoletaPremio
 from ..services import roleta_service as roleta
 from ..services.store_theme_service import safe_get_store_theme_state
 from ..services.black_week_service import safe_get_black_week_state
+from ..services.christmas_theme_service import (
+    PREVIEW_COOKIE_NAME,
+    PREVIEW_THEME_VALUE,
+    safe_get_christmas_theme_state,
+)
 
 
 def _premio_cliente(cliente):
@@ -55,9 +60,46 @@ def _escolher_roleta(cliente, premio, subtotal, base, frete, manual=0):
 store_bp = Blueprint('store', __name__)
 
 
+def _is_natal_preview_request():
+    param = (request.args.get('preview_theme') or '').strip().lower()
+    if param == PREVIEW_THEME_VALUE:
+        return True
+    if param in ('off', '0', 'false', 'none'):
+        return False
+    return (request.cookies.get(PREVIEW_COOKIE_NAME) or '').strip().lower() == PREVIEW_THEME_VALUE
+
+
+@store_bp.after_request
+def sync_natal_preview_cookie(response):
+    param = (request.args.get('preview_theme') or '').strip().lower()
+    if param == PREVIEW_THEME_VALUE:
+        response.set_cookie(
+            PREVIEW_COOKIE_NAME,
+            PREVIEW_THEME_VALUE,
+            path='/',
+            httponly=True,
+            samesite='Lax',
+            secure=request.is_secure,
+        )
+    elif param in ('off', '0', 'false', 'none'):
+        response.delete_cookie(PREVIEW_COOKIE_NAME, path='/')
+    return response
+
+
 @store_bp.context_processor
 def inject_store_theme():
-    return {'store_halloween': safe_get_store_theme_state(), 'black_week': safe_get_black_week_state()}
+    store_natal = safe_get_christmas_theme_state(preview=_is_natal_preview_request())
+    if store_natal.get('active'):
+        return {
+            'store_natal': store_natal,
+            'store_halloween': {'active': False, 'mode': 'off', 'reason': 'overridden_by_natal'},
+            'black_week': {'active': False, 'mode': 'off', 'reason': 'overridden_by_natal'},
+        }
+    return {
+        'store_natal': store_natal,
+        'store_halloween': safe_get_store_theme_state(),
+        'black_week': safe_get_black_week_state(),
+    }
 
 # Frete grátis de verdade (não é mais um desconto limitado a R$30 - zera o frete inteiro)
 # pra compras acima do valor mínimo definido pela lojista. Só se aplica a fretes pagos

@@ -170,6 +170,60 @@
             </div>
         </div>
 
+        <section class="season-theme-card p-4 mb-4" aria-labelledby="natalThemeTitle" style="border-color: rgba(255, 46, 147, 0.45);">
+            <div class="d-flex flex-column flex-lg-row justify-content-between gap-4">
+                <div class="d-flex gap-3">
+                    <div class="season-theme-icon flex-shrink-0" aria-hidden="true" style="background: linear-gradient(135deg, rgba(255,46,147,0.22), rgba(36,229,217,0.18)); color: #FFD466; border-color: rgba(255,46,147,0.45);">
+                        <i class="fa-solid fa-star"></i>
+                    </div>
+                    <div>
+                        <div class="d-flex align-items-center gap-2 flex-wrap mb-1">
+                            <h2 class="h5 text-white mb-0" id="natalThemeTitle">Tema Natal GTA VI (Vice City)</h2>
+                            <span class="season-theme-status is-inactive" id="natalThemeStatus">
+                                <i class="fa-solid fa-circle" style="font-size:.45rem"></i>
+                                <span>Carregando estado...</span>
+                            </span>
+                        </div>
+                        <p class="text-white-50 small mb-2" id="natalThemeReason">Afeta somente a loja pública. O visual atual permanece preservado para reversão imediata.</p>
+                        <div class="d-flex flex-wrap gap-2">
+                            <a class="btn btn-sm btn-outline-info fw-semibold" href="/store?preview_theme=natal" target="_blank" rel="noopener">
+                                <i class="fa-solid fa-eye me-1"></i> Abrir Preview (só você vê)
+                            </a>
+                            <button class="btn btn-sm btn-outline-danger fw-semibold" type="button" id="natalThemeRevert">
+                                <i class="fa-solid fa-rotate-left me-1"></i> Desligar agora (Reverter visual)
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <form class="row g-3 align-items-end flex-grow-1" id="natalThemeForm" style="max-width: 720px;">
+                    <div class="col-12 col-md-4">
+                        <label class="form-label text-white-50 small" for="natalThemeMode">Controle</label>
+                        <select class="form-select bg-dark text-white border-secondary" id="natalThemeMode">
+                            <option value="off">Desligado (visual normal)</option>
+                            <option value="auto">Automático pelas datas</option>
+                            <option value="on">Sempre ligado</option>
+                        </select>
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <label class="form-label text-white-50 small" for="natalThemeStart">Início</label>
+                        <input class="form-control bg-dark text-white border-secondary" type="date" id="natalThemeStart" value="2026-12-22">
+                    </div>
+                    <div class="col-6 col-md-3">
+                        <label class="form-label text-white-50 small" for="natalThemeEnd">Fim</label>
+                        <input class="form-control bg-dark text-white border-secondary" type="date" id="natalThemeEnd" value="2026-12-31">
+                    </div>
+                    <div class="col-12 col-md-2 d-grid">
+                        <button class="btn btn-warning fw-bold" type="submit" id="natalThemeSave">Salvar</button>
+                    </div>
+                    <div class="col-12">
+                        <div class="small text-danger d-none" id="natalThemeError" role="alert"></div>
+                        <div class="small text-white-50">Inicia desligado por padrão. Teste pelo botão <strong>Abrir Preview</strong> e reverta em 1 clique sempre que precisar.</div>
+                    </div>
+                </form>
+            </div>
+        </section>
+
         <section class="season-theme-card p-4 mb-5" aria-labelledby="storeThemeTitle">
             <div class="d-flex flex-column flex-lg-row justify-content-between gap-4">
                 <div class="d-flex gap-3">
@@ -471,6 +525,7 @@
     <script src="/js/main.js?v=9"></script>
     <script src="/js/print_lote.js?v=2"></script>
     <script src="/js/store_theme_admin.js?v=1"></script>
+    <script src="/js/natal_theme_admin.js?v=1"></script>
     <script>
         document.addEventListener('DOMContentLoaded', () => {
             checkAuth();

@@ -277,16 +277,6 @@ img { max-width: 100%; display: block; }
 .store-search-results-footer:hover { color: var(--cream); }
 .store-search-results-empty, .store-search-results-loading { padding: 1rem; text-align: center; font-size: 0.88rem; color: var(--cream-dim); }
 
-/* Banner de parcelamento sem juros, dentro do <main> (herda o offset já reservado). */
-.sem-juros-banner { background: linear-gradient(135deg, var(--gold), var(--gold-bright)); color: #1a1410; }
-.sem-juros-banner-close {
-  position: absolute; right: 1rem; top: 50%; transform: translateY(-50%);
-  background: none; border: none; font-size: 1.4rem; line-height: 1;
-  color: #1a1410; opacity: 0.6; cursor: pointer; padding: 0 0.25rem;
-}
-.sem-juros-banner-close:hover { opacity: 1; }
-@media (max-width: 576px) { .sem-juros-banner-close { position: static; transform: none; margin-left: 0.25rem; } }
-
 /* ---------- Botões / seções (reaproveitados nas páginas internas) ---------- */
 .btn-hero {
   display: inline-flex; align-items: center; gap: 10px;

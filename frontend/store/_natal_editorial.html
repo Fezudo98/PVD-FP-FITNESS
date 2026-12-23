@@ -1,0 +1,185 @@
+{% if store_natal and store_natal.active %}
+<section class="natal-vice-editorial" aria-labelledby="natal-vice-title">
+  <div class="natal-vice-inner">
+    <div class="natal-vice-copy">
+      <div class="natal-vice-kicker">
+        <span class="natal-vice-live-dot" aria-hidden="true"></span>
+        <span>FitPro Store · Moda Fitness · Natal 26</span>
+      </div>
+
+      <h2 id="natal-vice-title" class="natal-vice-heading">
+        <span class="natal-vice-line">TREINO FORTE.</span>
+        <span class="natal-vice-line">NATAL EM</span>
+        <span class="natal-vice-line natal-vice-line-accent">MARACANAÚ VICE CITY.</span>
+        <span class="natal-vice-signature" aria-hidden="true">Moda Fitness Tropical</span>
+      </h2>
+
+      <p class="natal-vice-lede">
+        Macaquinhos, leggings, conjuntos e tops com modelagem real para treinar no verão ou presentear neste Natal — estoque atualizado e envio para todo o Brasil.
+      </p>
+
+      <div class="natal-vice-highlights" aria-label="Destaques de Natal">
+        <span><i class="fa-solid fa-dumbbell" aria-hidden="true"></i> Looks de treino prontos para envio</span>
+        <span><i class="fa-solid fa-gift" aria-hidden="true"></i> Presenteie com Pix ou parcelamento</span>
+      </div>
+
+      <div class="natal-vice-actions">
+        <a href="/store/produtos" class="natal-vice-cta-primary">
+          Ver roupas fitness de Natal <span aria-hidden="true">↗</span>
+        </a>
+        <a href="/store/promocoes" class="natal-vice-cta-ghost">
+          Ofertas ativas
+        </a>
+      </div>
+    </div>
+
+    <div class="natal-vice-poster-wrap">
+      <figure class="natal-vice-poster">
+        <img
+          src="/static/img/natal/poster-vice-natal.webp?v=2"
+          alt="Modelo FitPro usando macaquinho fitness manga longa preto em ilustração estilo GTA VI na orla tropical iluminada de Natal"
+          width="1152"
+          height="864"
+          fetchpriority="high"
+        >
+        <span class="natal-vice-frame-corner natal-vice-corner-tl" aria-hidden="true"></span>
+        <span class="natal-vice-frame-corner natal-vice-corner-br" aria-hidden="true"></span>
+        <figcaption class="natal-vice-poster-badge">
+          <span class="natal-vice-badge-city">FITPRO FITNESS</span>
+          <span class="natal-vice-badge-year">NATAL 26</span>
+        </figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<div
+  class="natal-vice-countdown"
+  data-natal-end="{{ store_natal.end or '2026-12-31' }}"
+  role="status"
+  aria-live="polite"
+>
+  <span class="natal-vice-countdown-label">CONTAGEM PARA O NATAL</span>
+  <strong class="natal-vice-countdown-value">Boas Festas FitPro</strong>
+  <span class="natal-vice-countdown-note">Peças reais em estoque · Macaquinhos, leggings, tops e conjuntos.</span>
+</div>
+
+<section class="natal-vice-looks" aria-labelledby="natal-looks-title">
+  <div class="wrap">
+    <div class="natal-vice-looks-head">
+      <div>
+        <div class="natal-vice-looks-kicker">Seleção de Natal · Peças reais da loja</div>
+        <h3 id="natal-looks-title">Looks para treinar ou presentear</h3>
+      </div>
+      <a href="/store/produtos" class="natal-vice-looks-all">
+        Ver todo o catálogo <span aria-hidden="true">↗</span>
+      </a>
+    </div>
+    <div class="products-grid" id="natalLooksGrid">
+      <p class="natal-vice-looks-loading">Carregando peças em estoque...</p>
+    </div>
+  </div>
+</section>
+
+<script>
+  (function () {
+    const bar = document.querySelector('.natal-vice-countdown');
+    if (bar) {
+      const labelEl = bar.querySelector('.natal-vice-countdown-label');
+      const valueEl = bar.querySelector('.natal-vice-countdown-value');
+      const endDateStr = bar.dataset.natalEnd || '2026-12-31';
+
+      function tick() {
+        const now = Date.now();
+        const christmasStart = new Date('2026-12-25T00:00:00-03:00').getTime();
+        const christmasEnd = new Date('2026-12-25T23:59:59-03:00').getTime();
+        const campaignEnd = new Date(endDateStr + 'T23:59:59-03:00').getTime();
+
+        if (now < christmasStart) {
+          const diff = christmasStart - now;
+          const d = Math.floor(diff / 86400000);
+          const h = Math.floor((diff % 86400000) / 3600000);
+          const m = Math.floor((diff % 3600000) / 60000);
+          labelEl.textContent = 'CONTAGEM PARA O NATAL';
+          valueEl.textContent = d + 'd ' + String(h).padStart(2, '0') + 'h ' + String(m).padStart(2, '0') + 'min';
+          return;
+        }
+        if (now <= christmasEnd) {
+          labelEl.textContent = 'FELIZ NATAL · FITPRO STORE';
+          valueEl.textContent = 'Boas Festas!';
+          return;
+        }
+        if (now <= campaignEnd) {
+          const diff = campaignEnd - now;
+          const d = Math.floor(diff / 86400000);
+          const h = Math.floor((diff % 86400000) / 3600000);
+          const m = Math.floor((diff % 3600000) / 60000);
+          labelEl.textContent = 'EDIÇÃO DE FIM DE ANO ENCERRA EM';
+          valueEl.textContent = d + 'd ' + String(h).padStart(2, '0') + 'h ' + String(m).padStart(2, '0') + 'min';
+          return;
+        }
+        labelEl.textContent = 'EDIÇÃO ESPECIAL DE NATAL';
+        valueEl.textContent = 'Últimas horas';
+      }
+
+      tick();
+      setInterval(tick, 60000);
+    }
+
+    function esc(s) {
+      return String(s || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function brl(v) {
+      return Number(v || 0).toFixed(2).replace('.', ',');
+    }
+
+    async function loadNatalLooks() {
+      const grid = document.getElementById('natalLooksGrid');
+      if (!grid) return;
+      try {
+        const res = await fetch('/api/store/products?per_page=4');
+        const data = await res.json();
+        const items = (data && data.produtos) ? data.produtos.slice(0, 4) : [];
+        if (!items.length) {
+          grid.closest('.natal-vice-looks').style.display = 'none';
+          return;
+        }
+        grid.innerHTML = items.map(function (p) {
+          const img = p.imagem_url ? ('/uploads/' + p.imagem_url) : '/static/img/no-image.png';
+          const promoBadge = p.em_promocao
+            ? '<span class="product-card-dark-tag product-card-dark-tag-oferta"><i class="fa-solid fa-star me-1"></i>Natal · Oferta</span>'
+            : '<span class="product-card-dark-tag product-card-dark-tag-vendido">Destaque Natal</span>';
+          const priceHtml = (p.em_promocao && p.preco_original)
+            ? '<span class="product-card-dark-preco-original">R$ ' + brl(p.preco_original) + '</span>R$ ' + brl(p.preco_venda)
+            : 'R$ ' + brl(p.preco_venda);
+          return (
+            '<a href="/store/produto/' + p.id + '" class="product-card-dark natal-look-card">' +
+              '<div class="product-card-dark-img">' +
+                '<div class="product-card-dark-tags">' + promoBadge + '</div>' +
+                '<img src="' + img + '" alt="' + esc(p.nome) + '" loading="lazy">' +
+              '</div>' +
+              '<div class="product-card-dark-info">' +
+                '<div class="product-card-dark-nome" title="' + esc(p.nome) + '">' + esc(p.nome) + '</div>' +
+                '<div class="product-card-dark-preco">' + priceHtml + '</div>' +
+              '</div>' +
+            '</a>'
+          );
+        }).join('');
+      } catch (err) {
+        grid.closest('.natal-vice-looks').style.display = 'none';
+      }
+    }
+
+    if (document.readyState === 'loading') {
+      document.addEventListener('DOMContentLoaded', loadNatalLooks);
+    } else {
+      loadNatalLooks();
+    }
+  }());
+</script>
+{% endif %}
